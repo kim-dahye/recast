@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReCAST: Long-Horizon Multi-Turn Image Editing via Sequential Resampling</title>
+  <meta name="description" content="ReCAST combines high-fidelity multi-turn editing trajectories with sequential resampling to reduce visual drift over long image-editing sequences." />
+  <meta property="og:title" content="ReCAST: Long-Horizon Multi-Turn Image Editing via Sequential Resampling" />
+  <meta property="og:description" content="High-fidelity editing trajectories and sequential resampling for long-horizon multi-turn image editing." />
+  <meta property="og:image" content="https://kim-dahye.github.io/recast/assets/video/recast_explainer_poster.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>ReCAST</h1>
+    <p class="subtitle">Long-Horizon <span class="nw">Multi-Turn</span> Image Editing via Sequential Resampling</p>
+    <div class="authors">
+      <span>Dahye Kim<sup>1,2*</sup></span>
+      <span>Ding Liu<sup>1</sup></span>
+      <span>Yilin Wang<sup>1</sup></span>
+      <span>Xiaohang Zhan<sup>1</sup></span>
+      <span>Eli Shechtman<sup>1</sup></span><br class="br-wide">
+      <span>Zhe Lin<sup>1</sup></span>
+      <span>Sohrab Amirghodsi<sup>1</sup></span>
+      <span>Deepti Ghadiyaram<sup>2</sup></span>
+      <span>Connelly Barnes<sup>1</sup></span>
+    </div>
+    <div class="affil"><span><sup>1</sup>Adobe</span><span><sup>2</sup>Boston University</span></div>
+    <div class="affil fn"><sup>*</sup>Work done during internship at Adobe.</div>
+    <div class="links">
+      <a class="btn primary" href="#" target="_blank" rel="noopener"><i class="fas fa-file-pdf"></i> Paper</a>
+      <a class="btn" href="#" target="_blank" rel="noopener"><i class="fas fa-file-lines"></i> arXiv</a>
+      <a class="btn" href="#bibtex"><i class="fas fa-quote-right"></i> BibTeX</a>
+    </div>
+    <figure class="hero-video">
+      <video id="heroVideo" src="assets/video/recast_explainer.mp4" poster="assets/video/recast_explainer_poster.jpg" muted loop playsinline controls preload="metadata" aria-label="ReCAST explainer video (no sound)"></video>
+    </figure>
+    <figure class="teaser">
+      <div class="hscroll"><img src="assets/figures/teaser.webp" width="2000" height="646" alt="40-turn editing sequence of penguins: GPT Image 2.5, Nano Banana 2, FLUX.3 Klein Base and ReCAST" /></div>
+      <figcaption class="caption">The same 40-turn editing sequence for all four models, starting from the original image on the left. Edits are applied at turns 1, 11, 21, 31 and 40; all other turns ask “Keep the image unchanged.” Existing models accumulate severe color drift and structural distortions, while ReCAST preserves visual consistency and fine-grained details and accurately follows each edit. <span class="c-pink">Pink boxes</span>: edited regions. <span class="c-orange">Orange boxes</span>: details enlarged at turn 40. <span class="c-ok">✓</span>/<span class="c-bad">✗</span>: edit accuracy, color stability, detail preservation.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section id="motivation">
+  <div class="wrap">
+    <p class="eyebrow">Motivation</p>
+    <h2>Accumulated visual drift</h2>
+    <p class="lead">In multi-turn editing, each edited image becomes the input for the next turn, so small unintended changes to object appearance, textures or background regions can compound over many turns.</p>
+    <div class="quad" id="guess" aria-live="polite">
+      <figure class="cell"><div class="pic orig-pic"><img src="assets/stories/4/r/0.jpg" width="640" height="427" alt="Original image: a woman behind the counter of a flower shop" /></div><figcaption>Original</figcaption></figure>
+      <div class="arrow" aria-hidden="true">→</div>
+      <figure class="cell"><div class="pic"><span class="q">?</span><img class="res" src="assets/stories/4/r/20.jpg" width="640" height="427" alt="Turn 20 with ReCAST" /></div><figcaption class="ours">ReCAST</figcaption></figure>
+      <figure class="cell"><div class="pic"><span class="q">?</span><img class="res" src="assets/stories/4/g/20.jpg" width="640" height="427" alt="Turn 20 with GPT Image 2.5" /></div><figcaption>GPT Image 2.5</figcaption></figure>
+      <figure class="cell"><div class="pic"><span class="q">?</span><img class="res" src="assets/stories/4/n/20.jpg" width="640" height="427" alt="Turn 20 with Nano Banana 2" /></div><figcaption>Nano Banana 2</figcaption></figure>
+    </div>
+    <div class="reveal-row">
+      <button class="reveal-btn" id="revealBtn">Show turn 20</button>
+    </div>
+    <p class="takeaway after-reveal">After the same 20 edits, GPT Image 2.5 accumulates texture artifacts and Nano Banana 2 accumulates color shifts across the image, while ReCAST better preserves the woman’s appearance and the shop.</p>
+
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <p class="eyebrow">Demo</p>
+    <h2>50-turn editing sequences</h2>
+    <p class="lead">At each turn, all models receive the same instruction. Choose an example, press play or drag the slider, and switch to the swipe view to compare ReCAST with another model at the same turn.</p>
+    <div class="ex-thumbs" id="exTabs" role="tablist" aria-label="Examples"></div>
+    <div class="demo-ctrl">
+      <div class="toggle" id="viewToggle" role="tablist" aria-label="View">
+        <button type="button" class="on" data-v="tri">Side by side</button>
+        <button type="button" data-v="swipe">Swipe to compare</button>
+      </div>
+      <div class="toggle" id="cmpToggle" hidden aria-label="Compare with">
+        <button type="button" class="on" data-m="g">vs. GPT Image 2.5</button>
+        <button type="button" data-m="n">vs. Nano Banana 2</button>
+      </div>
+    </div>
+    <div class="example" id="exBox">
+      <div id="triBox">
+        <div class="tri">
+          <figure><figcaption class="ours-lab">ReCAST</figcaption><div class="pic"><img id="imR" alt="" /></div></figure>
+          <figure><figcaption>GPT Image 2.5</figcaption><div class="pic"><img id="imG" alt="" /></div></figure>
+          <figure><figcaption>Nano Banana 2</figcaption><div class="pic"><img id="imN" alt="" /></div></figure>
+        </div>
+      </div>
+      <div id="swipeBox" hidden>
+        <div class="swipe" id="swipe" role="slider" tabindex="0" aria-label="Swipe between ReCAST and the other model" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+          <img id="swB" alt="" />
+          <img id="swA" alt="" />
+          <div class="sw-line" id="swLine"><span class="sw-knob"><i class="fas fa-left-right"></i></span></div>
+          <span class="sw-tag left">ReCAST</span><span class="sw-tag right" id="swTagR">GPT Image 2.5</span>
+        </div>
+      </div>
+      <div class="instr" aria-live="polite"><b id="turnNo">Start</b><span id="turnIns"></span></div>
+      <div class="scrub" id="scrub">
+        <button type="button" id="playBtn" aria-label="Play"><i class="fas fa-play"></i></button>
+        <input type="range" id="turnRange" min="0" max="50" value="0" step="1" aria-label="Turn" />
+        <span class="t" id="turnLab">Turn 0 / 50</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section id="findings" class="tint">
+  <div class="wrap">
+    <p class="eyebrow">Results</p>
+    <h2>Main results</h2>
+    <p class="lead">ReCAST applied to FLUX.3 Klein Base, compared with the pretrained model unless noted.</p>
+    <div class="findings big-cards">
+      <div class="finding"><div class="num">01</div><h4>Outperforms leading <span class="nw">closed-source</span> models on <span class="nw">EdiVal-Bench</span></h4><div class="big">76.8%</div><p>Overall score, combining instruction following and content consistency, with the built-in prompt upsampler. ReCAST outperforms Nano Banana 2 (75.6%), which achieves the highest Overall score among evaluated <span class="nw">closed-source</span> models.</p></div>
+      <div class="finding"><div class="num">02</div><h4>Better instruction following over 20 turns</h4><div class="big">46.8 → 79.4%</div><p>Per-turn instruction following (IF) at turn 20 of <span class="nw">EdiVal-20</span>, pretrained FLUX.3 Klein Base → ReCAST.</p></div>
+      <div class="finding"><div class="num">03</div><h4>Reduced background drift</h4><div class="big">−47.3%</div><p>Background LPIPS (how much the background has changed from the original image) at turn 20 of <span class="nw">EdiVal-20</span>, pretrained FLUX.3 Klein Base → ReCAST (0.423 → 0.223).</p></div>
+      <div class="finding"><div class="num">04</div><h4>Reduced drift when no change is requested</h4><div class="big">−97.4%</div><p>Median LPIPS (how much the image has changed from the original) after 100 turns of “Keep the image unchanged”, pretrained FLUX.3 Klein Base → ReCAST (0.935 → 0.024).</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="analysis">
+  <div class="wrap">
+    <p class="eyebrow">Analysis</p>
+    <h2>Long-horizon consistency</h2>
+    <p class="lead">We evaluate ReCAST on 3-turn editing (<span class="nw">EdiVal-Bench</span>) and 20-turn editing (<span class="nw">EdiVal-20</span>) with four backbones (FLUX.3 Klein Base, FLUX.2 Klein 9B, <span class="nw">Qwen-Image-Edit-2511</span> and <span class="nw">Qwen-Image-2.1</span>), each compared with its pretrained model, and on 100 consecutive turns of “Keep the image unchanged” with the two FLUX backbones.</p>
+    <div class="charts">
+      <div class="card full">
+        <div class="card-head">
+          <div><h3><span class="nw">EdiVal-Bench</span></h3><p class="sub">572 editing sequences of three turns, scored by <span class="nw">Qwen3.8-Flash-Next</span> as a vision-language model (VLM) evaluator.</p>
+            <ul class="metric-list">
+              <li><b>Instruction following (IF):</b> percentage of sequences in which every instruction up to that turn is followed.</li>
+              <li><b>Content consistency (CC):</b> how well content that should remain unchanged is preserved at each turn.</li>
+              <li><b>Overall:</b> IF and CC combined into one score at each turn (<span class="nw">EdiVal-O</span>, their geometric mean), averaged across turns.</li>
+            </ul></div>
+        </div>
+        <p class="takeaway">ReCAST improves the Overall score over the pretrained model on all four backbones. With FLUX.3 Klein Base and its built-in prompt upsampler, ReCAST outperforms all evaluated <span class="nw">closed-source</span> models (grey).</p>
+        <div class="toggle-row left"><div class="toggle" id="evBb"></div></div>
+        <div class="chart" id="evChart"></div>
+        <p class="note">Grey bars: <span class="nw">closed-source</span> models, scored on the outputs released by <span class="nw">EdiVal-Bench</span>. Hover over a bar to see IF and CC at each turn.</p>
+      </div>
+
+      <div class="card full">
+        <div class="card-head">
+          <div><h3>Long-horizon editing on <span class="nw">EdiVal-20</span></h3><p class="sub">252 sequences of 20 object-level edits, built from <span class="nw">GEdit-Bench</span> images.</p></div>
+        </div>
+        <ul class="metric-list">
+          <li><b>Per-turn IF:</b> proportion of sequences whose instruction at that turn is followed.</li>
+          <li><b>Cumulative IF:</b> proportion of sequences with at most two failed instructions so far.</li>
+          <li><b>Background LPIPS / SSIM:</b> how much the background, everything outside the boxes around all edits so far, has changed from the original image. Lower LPIPS and higher SSIM mean that the background is better preserved.</li>
+          <li><b>DRS (Drift Robustness Score):</b> image quality, the average of two automatic image-quality scores (<span class="nw">VisualQuality-R1</span> and RALI).</li>
+        </ul>
+        <p class="takeaway">On FLUX.3 Klein Base, standard SFT improves instruction following but remains susceptible to accumulated visual drift. At turn 20, ReCAST further improves per-turn IF (75.4 → 79.4%) and reduces background LPIPS (0.347 → 0.223). It also improves background preservation on the other three backbones at all reported turns.</p>
+        <div class="toggle-row left"><div class="toggle" id="e20Bb"></div></div>
+        <div class="toggle-row left"><div class="toggle" id="e20M"></div></div>
+        <div class="chart" id="e20Chart"></div>
+        <div class="legend" id="e20Legend"></div>
+
+        <h4 class="sub-h">Qualitative comparison on <span class="nw">EdiVal-20</span></h4>
+        <div class="fv">
+          <div class="fv-tabs" role="tablist">
+            <button class="on" role="tab" aria-selected="true">Portrait</button>
+            <button role="tab" aria-selected="false">Dog</button>
+            <button role="tab" aria-selected="false">Campsite</button>
+            <button role="tab" aria-selected="false">Sunset</button>
+            <button role="tab" aria-selected="false">Rubber duck</button>
+          </div>
+          <figure class="fv-panel tall">
+            <div class="fig-scroll"><a href="assets/figures/edival20.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/edival20.webp" width="2000" height="2285" loading="lazy" alt="20-turn portrait sequence: Nano Banana 2, GPT Image 2.5, FLUX.2 Klein 9B, multi-turn editing methods and ReCAST" /></a></div>
+            <figcaption class="caption">Selected turns of a 20-turn sequence for Nano Banana 2, GPT Image 2.5, FLUX.2 Klein 9B, existing multi-turn editing methods and ReCAST. The other methods progressively alter facial appearance, color and fine-grained textures, while ReCAST better preserves the person’s identity. Faces in <span class="c-orange">orange boxes</span> are enlarged on the right at turn 20, with the original at the top.</figcaption>
+          </figure>
+          <figure class="fv-panel tall" hidden>
+            <div class="fig-scroll"><a href="assets/figures/e20_dog.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/e20_dog.webp" width="2000" height="1970" loading="lazy" alt="20-turn sequence of a dog: FLUX.2 Klein 9B, multi-turn editing methods and ReCAST" /></a></div>
+            <figcaption class="caption">FLUX.2 Klein 9B, existing multi-turn editing methods and ReCAST on the same 20-turn sequence. Column headers list the edits applied since the previous shown turn. Existing methods accumulate color shifts and texture artifacts, while ReCAST preserves visual consistency and fine-grained details while accurately following editing instructions. <span class="c-pink">Pink boxes</span>: edited regions. <span class="c-orange">Orange boxes</span>: details enlarged on the right at turn 20, with the original crop shown above.</figcaption>
+          </figure>
+          <figure class="fv-panel tall" hidden>
+            <div class="fig-scroll"><a href="assets/figures/e20_hiker.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/e20_hiker.webp" width="2000" height="1943" loading="lazy" alt="20-turn sequence of a campsite: FLUX.2 Klein 9B, multi-turn editing methods and ReCAST" /></a></div>
+            <figcaption class="caption">FLUX.2 Klein 9B, existing multi-turn editing methods and ReCAST on the same 20-turn sequence. Column headers list the edits applied since the previous shown turn. Existing methods accumulate color shifts and texture artifacts, while ReCAST preserves visual consistency and fine-grained details while accurately following editing instructions. <span class="c-pink">Pink boxes</span>: edited regions. <span class="c-orange">Orange boxes</span>: details enlarged on the right at turn 20, with the original crop shown above.</figcaption>
+          </figure>
+          <figure class="fv-panel tall" hidden>
+            <div class="fig-scroll"><a href="assets/figures/e20_cat.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/e20_cat.webp" width="2000" height="1970" loading="lazy" alt="20-turn sequence at sunset: FLUX.2 Klein 9B, multi-turn editing methods and ReCAST" /></a></div>
+            <figcaption class="caption">FLUX.2 Klein 9B, existing multi-turn editing methods and ReCAST on the same 20-turn sequence. Column headers list the edits applied since the previous shown turn. Existing methods accumulate color shifts and texture artifacts, while ReCAST preserves visual consistency and fine-grained details while accurately following editing instructions. <span class="c-pink">Pink boxes</span>: edited regions. <span class="c-orange">Orange boxes</span>: details enlarged on the right at turn 20, with the original crop shown above.</figcaption>
+          </figure>
+          <figure class="fv-panel" hidden>
+            <div class="fig-scroll"><a href="assets/figures/e20_duck.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/e20_duck.webp" width="2000" height="1081" loading="lazy" alt="20-turn sequence of a rubber duck: FLUX.2 Klein 9B, multi-turn editing methods and ReCAST" /></a></div>
+            <figcaption class="caption">FLUX.2 Klein 9B, existing multi-turn editing methods and ReCAST on the same 20-turn sequence. Column headers list the edits applied since the previous shown turn. Existing methods accumulate color shifts and texture artifacts, while ReCAST preserves visual consistency and fine-grained details while accurately following editing instructions. <span class="c-pink">Pink boxes</span>: edited regions. <span class="c-orange">Orange boxes</span>: details enlarged on the right at turn 19, with the original crop shown above.</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="card full">
+        <div class="card-head">
+          <div><h3>No-op drift</h3><p class="sub">A no-operation (no-op) turn requests no changes: “Keep the image unchanged.” Does visual drift accumulate even then? Starting from 50 images from <span class="nw">EdiVal-20</span>, we repeat this instruction for 100 turns, feeding each output into the next turn. We measure how much each image has changed from the original with LPIPS (lower is better) and report the median over the 50 trajectories at turns 20, 50 and 100.</p></div>
+        </div>
+        <p class="takeaway">Pretrained FLUX.3 Klein Base gradually loses the original image structure (median LPIPS 0.935 at turn 100), and standard SFT also drifts (0.574). ReCAST substantially suppresses accumulated visual drift (0.024).</p>
+        <div class="toggle-row left"><div class="toggle" id="noopBb"></div></div>
+        <div class="chart" id="noopChart"></div>
+        <div class="legend" id="noopLegend"></div>
+        <div class="fv">
+          <div class="fv-tabs" role="tablist">
+            <button class="on" role="tab" aria-selected="true">Teddy bears</button>
+            <button role="tab" aria-selected="false">Scooter</button>
+            <button role="tab" aria-selected="false">Poster</button>
+            <button role="tab" aria-selected="false">Elephant statue</button>
+            <button role="tab" aria-selected="false">Armchair</button>
+          </div>
+          <figure class="fv-panel">
+            <div class="fig-scroll"><a href="assets/figures/noop.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/noop.webp" width="2000" height="684" loading="lazy" alt="100 no-op turns on a teddy bear image: FLUX.3 Klein Base without and with ReCAST" /></a></div>
+            <figcaption class="caption">Each output is fed into the next turn with “Keep the image unchanged.” By turn 100, the pretrained FLUX.3 Klein Base collapses into severe visual artifacts and loses the original subject, while ReCAST preserves its appearance and fine-grained details. <span class="c-orange">Orange boxes</span>: regions enlarged on the right. PSNR and LPIPS measure how close turn 100 stays to the original image; a higher PSNR and a lower LPIPS indicate better preservation of its appearance.</figcaption>
+          </figure>
+          <figure class="fv-panel" hidden>
+            <div class="fig-scroll"><a href="assets/figures/noop_ex1.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/noop_ex1.webp" width="1731" height="594" loading="lazy" alt="100 no-op turns on a scooter with a wicker basket: FLUX.3 Klein Base without and with ReCAST" /></a></div>
+            <figcaption class="caption">FLUX.3 Klein Base turns the scooter purple by turn 40 and into a grid-like texture by turn 100, while ReCAST preserves the original appearance of the scooter and the basket. <span class="c-orange">Orange boxes</span>: regions enlarged on the right. PSNR and LPIPS measure how close turn 100 stays to the original image; higher PSNR and lower LPIPS indicate better preservation.</figcaption>
+          </figure>
+          <figure class="fv-panel" hidden>
+            <div class="fig-scroll"><a href="assets/figures/noop_ex2.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/noop_ex2.webp" width="1731" height="596" loading="lazy" alt="100 no-op turns on a poster with a red logo: FLUX.3 Klein Base without and with ReCAST" /></a></div>
+            <figcaption class="caption">FLUX.3 Klein Base gradually fades the logo and the text until they are almost gone at turn 100, while ReCAST preserves the original appearance of the poster. <span class="c-orange">Orange boxes</span>: regions enlarged on the right. PSNR and LPIPS measure how close turn 100 stays to the original image; higher PSNR and lower LPIPS indicate better preservation.</figcaption>
+          </figure>
+          <figure class="fv-panel" hidden>
+            <div class="fig-scroll"><a href="assets/figures/noop_ex3.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/noop_ex3.webp" width="1731" height="596" loading="lazy" alt="100 no-op turns on an elephant statue behind water lilies: FLUX.3 Klein Base without and with ReCAST" /></a></div>
+            <figcaption class="caption">FLUX.3 Klein Base turns the scene into noise by turn 40 and a flat grey texture by turn 60, while ReCAST preserves the original appearance of the statue and the water lilies. <span class="c-orange">Orange boxes</span>: regions enlarged on the right. PSNR and LPIPS measure how close turn 100 stays to the original image; higher PSNR and lower LPIPS indicate better preservation.</figcaption>
+          </figure>
+          <figure class="fv-panel" hidden>
+            <div class="fig-scroll"><a href="assets/figures/noop_ex4.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/noop_ex4.webp" width="1731" height="600" loading="lazy" alt="100 no-op turns on an armchair on a road: FLUX.3 Klein Base without and with ReCAST" /></a></div>
+            <figcaption class="caption">FLUX.3 Klein Base blurs the armchair into the background by turn 60 and darkens the image by turn 100, while ReCAST preserves the armchair and the road. <span class="c-orange">Orange boxes</span>: regions enlarged on the right. PSNR and LPIPS measure how close turn 100 stays to the original image; higher PSNR and lower LPIPS indicate better preservation.</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="card full">
+        <h3>Long-horizon visual consistency across four backbones</h3>
+        <p class="sub">We apply ReCAST to FLUX.3 Klein Base, FLUX.2 Klein 9B, <span class="nw">Qwen-Image-Edit-2511</span> and <span class="nw">Qwen-Image-2.1</span>. Each backbone runs the same 20-turn portrait editing sequence, once without ReCAST and once with it.</p>
+        <figure class="fv-panel tall">
+          <div class="fig-scroll"><a href="assets/figures/backbones.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/backbones.webp" width="1715" height="2049" loading="lazy" alt="20-turn portrait sequence on four backbones, each without and with ReCAST" /></a></div>
+          <figcaption class="caption">The pretrained models exhibit accumulated color shifts and facial distortions, while ReCAST better preserves the subject’s appearance and fine-grained details on all four backbones. <span class="c-orange">Orange boxes</span>: details enlarged at turn 20, with the original crop shown above.</figcaption>
+        </figure>
+      </div>
+
+      <div class="card full">
+        <h3>Long-horizon editing with interleaved no-op turns</h3>
+        <p class="sub">40-turn sequences with edits at turns 1, 11, 21, 31 and 40; all other turns ask “Keep the image unchanged.” They show whether earlier edits and unrelated image content remain stable under repeated editing.</p>
+        <p class="takeaway">GPT Image 2.5, Nano Banana 2 and FLUX.3 Klein Base accumulate severe color drift and structural distortions, while ReCAST preserves visual consistency and accurately follows each of the five edits.</p>
+        <div class="fv">
+          <div class="fv-tabs" role="tablist">
+            <button class="on" role="tab" aria-selected="true">Sea otter</button>
+            <button role="tab" aria-selected="false">Squirrel</button>
+            <button role="tab" aria-selected="false">Beach</button>
+          </div>
+          <figure class="fv-panel">
+            <div class="fig-scroll"><a href="assets/figures/long40_otter.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/long40_otter.webp" width="2000" height="852" loading="lazy" alt="40-turn sea otter sequence for GPT Image 2.5, Nano Banana 2, FLUX.3 Klein Base and ReCAST" /></a></div>
+            <figcaption class="caption">Edits at turns 1, 11, 21, 31 and 40 add a small white clam, brown kelp and a piece of driftwood, remove the clam, and add a tiny red crab on the otter’s head. <span class="c-pink">Pink boxes</span>: edited regions. <span class="c-orange">Orange boxes</span>: close-ups at turn 40.</figcaption>
+          </figure>
+          <figure class="fv-panel" hidden>
+            <div class="fig-scroll"><a href="assets/figures/long40_squirrel.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/long40_squirrel.webp" width="2000" height="846" loading="lazy" alt="40-turn squirrel sequence for GPT Image 2.5, Nano Banana 2, FLUX.3 Klein Base and ReCAST" /></a></div>
+            <figcaption class="caption">Edits at turns 1, 11, 21, 31 and 40 add a small acorn, orange autumn leaves and a tiny red mushroom, remove the acorn, and add a small blue bird in the upper right. <span class="c-pink">Pink boxes</span>: edited regions. <span class="c-orange">Orange boxes</span>: close-ups at turn 40.</figcaption>
+          </figure>
+          <figure class="fv-panel" hidden>
+            <div class="fig-scroll"><a href="assets/figures/long40_beach.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/long40_beach.webp" width="2000" height="852" loading="lazy" alt="40-turn beach sequence for GPT Image 2.5, Nano Banana 2, FLUX.3 Klein Base and ReCAST" /></a></div>
+            <figcaption class="caption">Edits at turns 1, 11, 21, 31 and 40 add a small sailboat, a few seagulls and a red beach umbrella, remove the sailboat, and add a sandcastle on the beach. <span class="c-pink">Pink boxes</span>: edited regions. <span class="c-orange">Orange boxes</span>: close-ups at turn 40.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+    <details class="more">
+      <summary>Full tables</summary>
+      <div class="tablewrap" id="tabEv"></div>
+      <div class="tablewrap" id="tabT20"></div>
+    </details>
+  </div>
+</section>
+
+<section id="method" class="tint">
+  <div class="wrap">
+    <p class="eyebrow">Method</p>
+    <h2>High-fidelity trajectories and sequential resampling</h2>
+    <div class="method-challenges">
+    <p class="bridge">Two key challenges in mitigating accumulated visual drift</p>
+    <div class="probs stack">
+      <div class="prob">
+        <span class="ic"><i class="fas fa-images"></i></span>
+        <div><b>Lack of high-fidelity reference trajectories</b><span>Existing synthetic datasets often build multi-turn trajectories by repeatedly applying image editing models to their own outputs, which can introduce cumulative visual drift into the references.</span></div>
+      </div>
+      <div class="prob">
+        <span class="ic"><i class="fas fa-shuffle"></i></span>
+        <div><b>Exposure bias</b><span>Standard supervised fine-tuning (SFT) conditions on clean reference images from earlier turns, but at inference the model relies on its own imperfect outputs, so generation errors can propagate.</span></div>
+      </div>
+    </div>
+    <figure class="figcard prob-fig">
+      <div class="fig-scroll"><img src="assets/figures/pico.webp" width="2000" height="932" alt="Pico-Banana-400K edits that also change content outside the requested edit" /></div>
+      <figcaption class="caption">Unintended content changes in <span class="nw">Pico-Banana-400K</span>: adding a fish to the osprey’s talons also alters its pose and wing structure (top), and adding distant mountains changes an existing tree (bottom). <span class="c-orange">Orange boxes</span> mark the affected regions.</figcaption>
+    </figure>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-head"><span class="step-num">1</span><div><h3>High-fidelity multi-turn editing dataset</h3><p>We construct editing trajectories of up to 10 turns from real-world images.</p></div></div>
+        <div class="findings dstats">
+          <div class="finding"><div class="big">13,708</div><p>trajectories</p></div>
+          <div class="finding"><div class="big">120,110</div><p>edits</p></div>
+          <div class="finding"><div class="big">8.76</div><p>average turns per trajectory</p></div>
+          <div class="finding"><div class="big">≈63%</div><p>mask-based local edits</p></div>
+        </div>
+        <ul class="points">
+          <li><b>Pixel-preserving local edits.</b> Every pixel outside the edit mask stays exactly the same.</li>
+          <li><b>Quality-verified global transformations.</b> Mask-free edits, such as relighting, must pass quality verification.</li>
+          <li><b>Goal-oriented trajectories.</b> A VLM plans each trajectory as a goal and an ordered list of edits.</li>
+        </ul>
+        <figure class="figcard">
+          <div class="fig-scroll"><a href="assets/figures/dataset_examples.webp" target="_blank" rel="noopener" title="Open full size"><img src="assets/figures/dataset_examples.webp" width="2000" height="1965" loading="lazy" alt="Example multi-turn editing trajectories from the dataset" /></a></div>
+          <figcaption class="caption">Example trajectories: the original image (left), each accepted edit with a short label (right) and the goal (bottom). Blue frames mark mask-based edits, which change only the targeted regions; yellow frames mark mask-free edits.</figcaption>
+        </figure>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><span class="step-num">2</span><div><h3>Sequential resampling</h3><p>To reduce exposure bias, ReCAST trains on histories that contain the model’s own errors but stay close to the references.</p></div></div>
+        <figure class="idea-fig">
+          <img src="assets/figures/strategies.webp" width="2000" height="1146" alt="Deviation from the reference over turns: self-rollout drifts away, resampled histories stay close" />
+          <figcaption class="caption">Deviation of the training history from the reference (grey) over editing turns. Self-rollout histories (pink) can drift substantially from the reference, while sequential resampling (teal) captures accumulated generation errors and keeps resampled states close to their references.</figcaption>
+        </figure>
+        <div class="step-grid text-fig">
+          <div class="method-text">
+            <p><b>(1) Resampling earlier turns.</b> Each earlier reference is partially noised and then denoised by the model being trained, conditioned on the original image, that turn’s instruction and the previously resampled state.</p>
+            <p><b>(2) Training on the current turn.</b> It is conditioned on the resampled state, with the verified reference as its target.</p>
+            <p><b>(3) No resampling or additional cost at inference.</b></p>
+          </div>
+          <figure>
+            <img src="assets/figures/method.webp" width="2000" height="2482" alt="Training diagram: earlier turns are noised and denoised by the current model; the current turn is trained on its reference target" />
+            <figcaption class="caption">Overview of ReCAST training. Preceding reference states are sequentially resampled without gradients (blue); the model is trained against the verified current-turn reference with the flow-matching loss (green).</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="paper">
+  <div class="wrap narrow">
+    <details class="abstract">
+      <summary>Abstract</summary>
+      <p>Multi-turn image editing requires each new edit to follow its instruction while preserving earlier modifications and unrelated image content. However, unintended changes can accumulate as models repeatedly edit their own outputs, leading to progressive visual drift over long editing sequences. We introduce ReCAST, which combines high-fidelity multi-turn editing trajectories with sequential resampling to address this challenge. We construct a dataset of up to 10-turn editing trajectories from real-world images, combining pixel-preserving local edits with quality-verified global transformations across general-purpose and goal-oriented tasks to provide reliable reference supervision. We then propose a supervised training strategy that sequentially resamples reference latents, conditioned on the original image, previously resampled state, and the corresponding editing instruction, exposing the model to accumulated generation imperfections while keeping training states anchored to verified references. On <span class="nw">EdiVal-Bench</span>, ReCAST achieves an Overall score of 76.8%, outperforming leading <span class="nw">closed-source</span> models, including Nano Banana 2 (75.6%). Over 20 editing turns, ReCAST improves instruction following from 46.8% to 79.4% while reducing background LPIPS by 47.3% compared with pretrained FLUX.3 Klein Base.</p>
+    </details>
+
+    <h2 id="bibtex" style="margin-top:56px">BibTeX</h2>
+    <div class="bib">
+      <button class="copy" id="copyBib">Copy</button>
+<pre id="bibText">@article{kim2026recast,
+  title   = {ReCAST: Long-Horizon Multi-Turn Image Editing via Sequential Resampling},
+  author  = {Kim, Dahye and Liu, Ding and Wang, Yilin and Zhan, Xiaohang and
+             Shechtman, Eli and Lin, Zhe and Amirghodsi, Sohrab and
+             Ghadiyaram, Deepti and Barnes, Connelly},
+  journal = {arXiv preprint arXiv:XXXX.XXXXX},
+  year    = {2026}
+}</pre>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>ReCAST</p>
+  </div>
+</footer>
+
+<div class="tip" id="tip"></div>
+<script src="assets/js/hero.js"></script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>
